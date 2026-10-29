@@ -8,9 +8,13 @@ use Illuminate\Foundation\Http\FormRequest;
 
 class VerifyLinkRequest extends FormRequest
 {
+    /**
+     * Only requests from the configured frontend origins get a session (Sanctum stateful domains).
+     * Checked before redeeming so a request that cannot start a session never consumes the link.
+     */
     public function authorize(): bool
     {
-        return true;
+        return $this->hasSession();
     }
 
     /**

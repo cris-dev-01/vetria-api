@@ -2,28 +2,29 @@
 
 ## Purpose
 
-Permite a un usuario registrado autenticarse con su correo y su clave para obtener un token de acceso a la API.
+Permite a un usuario registrado autenticarse con su correo y su clave para iniciar una sesión por cookie con la API.
 
 ## Requirements
 
 ### Requirement: Login con correo y clave
-El sistema SHALL exponer `POST /api/login` que reciba `email` y `password` y, si las credenciales son válidas, responda con código 200 y un token de acceso de Sanctum junto con los datos básicos del usuario.
+El sistema SHALL exponer `POST /api/login` que reciba `email` y `password` y, si las credenciales son válidas, inicie una sesión por cookie y responda con código 200 y los datos básicos del usuario. El sistema MUST NOT emitir ningún token de acceso.
 
 #### Scenario: Credenciales válidas
 - **WHEN** se envía `POST /api/login` con el correo y la clave correctos de un usuario existente
 - **THEN** la respuesta tiene código 200
-- **AND** el cuerpo incluye un token de acceso y los datos del usuario (sin la clave)
-- **AND** el token permite acceder a rutas protegidas con `auth:sanctum`
+- **AND** el cuerpo incluye los datos del usuario (sin la clave) y no incluye ningún token
+- **AND** la respuesta establece la cookie de sesión
+- **AND** esa sesión permite acceder a rutas protegidas
 
 #### Scenario: Clave incorrecta
 - **WHEN** se envía `POST /api/login` con un correo existente y una clave incorrecta
 - **THEN** la respuesta tiene código 422
-- **AND** no se emite ningún token
+- **AND** no se inicia ninguna sesión
 
 #### Scenario: Correo inexistente
 - **WHEN** se envía `POST /api/login` con un correo que no pertenece a ningún usuario
 - **THEN** la respuesta tiene código 422 con el mismo mensaje de error que para una clave incorrecta
-- **AND** no se emite ningún token
+- **AND** no se inicia ninguna sesión
 
 ### Requirement: Validación de los datos de login
 El sistema SHALL validar que `email` sea obligatorio y tenga formato de correo, y que `password` sea obligatorio, antes de intentar autenticar.

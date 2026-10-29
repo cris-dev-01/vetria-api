@@ -9,10 +9,12 @@ use App\Models\LoginLink;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
+use Tests\Concerns\InteractsWithFrontendOrigin;
 use Tests\TestCase;
 
 class LinkAuthenticationTest extends TestCase
 {
+    use InteractsWithFrontendOrigin;
     use RefreshDatabase;
 
     private const GENERIC_MESSAGE = 'Si el correo está registrado, recibirás un link de acceso.';
@@ -23,6 +25,7 @@ class LinkAuthenticationTest extends TestCase
 
         config(['app.frontend_url' => 'http://app.vetria.test']);
         Mail::fake();
+        $this->fromFrontend();
     }
 
     private function user(string $email = 'ana@example.com'): User
@@ -141,7 +144,7 @@ class LinkAuthenticationTest extends TestCase
         $this->assertSame(1, LoginLink::where('user_id', $pending->id)->count());
     }
 
-    public function test_redeeming_a_valid_token_returns_an_access_token_and_deletes_the_link(): void
+    public function test_redeeming_a_valid_token_starts_a_session_returns_the_user_and_deletes_the_link(): void
     {
         $user = $this->user();
         $token = $this->requestToken($user);
@@ -149,12 +152,26 @@ class LinkAuthenticationTest extends TestCase
         $response = $this->postJson('/api/auth/link/verify', ['token' => $token]);
 
         $response->assertOk()
-            ->assertJsonStructure(['data' => ['token', 'user' => ['id', 'name', 'last_name', 'email']]])
-            ->assertJsonPath('data.user.id', $user->id)
-            ->assertJsonMissingPath('data.user.password');
+            ->assertJsonStructure(['data' => ['id', 'name', 'last_name', 'email']])
+            ->assertJsonPath('data.id', $user->id)
+            ->assertJsonMissingPath('data.token')
+            ->assertJsonMissingPath('data.password');
         $this->assertSame(0, LoginLink::count());
+        $this->assertAuthenticatedAs($user, 'web');
+    }
 
-        $this->withToken($response->json('data.token'))->getJson('/api/user')->assertOk()->assertJsonPath('id', $user->id);
+    public function test_redeeming_from_an_origin_without_session_is_forbidden_and_does_not_consume_the_link(): void
+    {
+        $token = $this->requestToken($this->user());
+        $this->flushHeaders();
+
+        $this->postJson('/api/auth/link/verify', ['token' => $token])->assertForbidden();
+
+        $this->assertGuest('web');
+        $this->assertSame(1, LoginLink::count());
+
+        $this->fromFrontend();
+        $this->postJson('/api/auth/link/verify', ['token' => $token])->assertOk();
     }
 
     public function test_a_token_can_only_be_redeemed_once(): void
@@ -176,6 +193,7 @@ class LinkAuthenticationTest extends TestCase
         $this->travel(16)->minutes();
 
         $this->postJson('/api/auth/link/verify', ['token' => $token])->assertStatus(422);
+        $this->assertGuest('web');
 
         $user->refresh();
         $this->assertNull($user->last_logged_in_at);

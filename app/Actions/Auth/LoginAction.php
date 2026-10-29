@@ -16,14 +16,14 @@ class LoginAction
 
     private static ?string $dummyHash = null;
 
+    public function __construct(private readonly StartSessionAction $startSessionSrv) {}
+
     /**
-     * Validate the credentials and issue a token.
-     *
-     * @return array{user: User, token: string}
+     * Validate the credentials and start the session.
      *
      * @throws ValidationException
      */
-    public function handle(LoginData $data): array
+    public function handle(LoginData $data): User
     {
         $user = User::where('email', $data->email)->first();
 
@@ -37,9 +37,8 @@ class LoginAction
             ]);
         }
 
-        return [
-            'user' => $user,
-            'token' => IssueAuthTokenAction::run($user),
-        ];
+        $this->startSessionSrv->handle($user);
+
+        return $user;
     }
 }

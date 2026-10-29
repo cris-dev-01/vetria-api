@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Permite a un usuario registrado autenticarse sin clave mediante un link de un solo uso enviado a su correo, que se canjea por un token de acceso a la API.
+Permite a un usuario registrado autenticarse sin clave mediante un link de un solo uso enviado a su correo, que se canjea por una sesión por cookie con la API.
 
 ## Requirements
 
@@ -57,29 +57,30 @@ El sistema SHALL conservar un link solo mientras esté pendiente de canje. Un li
 - **WHEN** se procesa una solicitud de link y existen links vencidos de otros usuarios que nunca se canjearon
 - **THEN** esos links vencidos se eliminan
 
-### Requirement: Canje del link por un token de acceso
-El sistema SHALL exponer `POST /api/auth/link/verify` que reciba el `token` del link y, si es válido, responda con código 200 y un token de acceso de Sanctum junto con los datos básicos del usuario.
+### Requirement: Canje del link e inicio de sesión
+El sistema SHALL exponer `POST /api/auth/link/verify` que reciba el `token` del link y, si es válido, inicie una sesión por cookie y responda con código 200 y los datos básicos del usuario. El sistema MUST NOT emitir ningún token de acceso.
 
 #### Scenario: Token válido
 - **WHEN** se envía `POST /api/auth/link/verify` con un token vigente y no usado
 - **THEN** la respuesta tiene código 200
-- **AND** el cuerpo incluye un token de acceso y los datos del usuario (sin la clave)
+- **AND** el cuerpo incluye los datos del usuario (sin la clave) y no incluye ningún token
+- **AND** la respuesta establece la cookie de sesión
 - **AND** el registro del link se elimina de la base de datos
 
 #### Scenario: Token ya usado
 - **WHEN** se envía `POST /api/auth/link/verify` con un token que ya fue canjeado
 - **THEN** la respuesta tiene código 422 con el mismo mensaje de error que para un token inexistente
-- **AND** no se emite ningún token
+- **AND** no se inicia ninguna sesión
 
 #### Scenario: Token vencido
 - **WHEN** se envía `POST /api/auth/link/verify` con un token cuya vigencia de 15 minutos ya terminó
 - **THEN** la respuesta tiene código 422
-- **AND** no se emite ningún token
+- **AND** no se inicia ninguna sesión
 
 #### Scenario: Token inexistente
 - **WHEN** se envía `POST /api/auth/link/verify` con un token que no corresponde a ningún link emitido
 - **THEN** la respuesta tiene código 422 con el mismo mensaje de error que para un token vencido o usado
-- **AND** no se emite ningún token
+- **AND** no se inicia ninguna sesión
 
 #### Scenario: Token faltante
 - **WHEN** se envía `POST /api/auth/link/verify` sin `token`

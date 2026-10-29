@@ -15,16 +15,16 @@ class VerifyLinkAction
 {
     use AsAction;
 
+    public function __construct(private readonly StartSessionAction $startSessionSrv) {}
+
     /**
-     * Redeem a one-time link and issue a token.
-     *
-     * @return array{user: User, token: string}
+     * Redeem a one-time link and start the session.
      *
      * @throws ValidationException
      */
-    public function handle(VerifyLinkData $data): array
+    public function handle(VerifyLinkData $data): User
     {
-        return DB::transaction(function () use ($data): array {
+        return DB::transaction(function () use ($data): User {
             $link = LoginLink::where('token_hash', hash('sha256', $data->token))
                 ->where('expires_at', '>', now())
                 ->lockForUpdate()
@@ -43,10 +43,9 @@ class VerifyLinkAction
                 $user->forceFill(['email_verified_at' => now()]);
             }
 
-            return [
-                'user' => $user,
-                'token' => IssueAuthTokenAction::run($user),
-            ];
+            $this->startSessionSrv->handle($user);
+
+            return $user;
         });
     }
 }

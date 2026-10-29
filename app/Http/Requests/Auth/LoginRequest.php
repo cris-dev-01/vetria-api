@@ -8,9 +8,12 @@ use Illuminate\Foundation\Http\FormRequest;
 
 class LoginRequest extends FormRequest
 {
+    /**
+     * Only requests from the configured frontend origins get a session (Sanctum stateful domains).
+     */
     public function authorize(): bool
     {
-        return true;
+        return $this->hasSession();
     }
 
     /**

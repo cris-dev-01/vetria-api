@@ -1,8 +1,9 @@
 <?php
 
+use App\Http\Controllers\Auth\CurrentUserController;
 use App\Http\Controllers\Auth\LinkController;
 use App\Http\Controllers\Auth\LoginController;
-use Illuminate\Http\Request;
+use App\Http\Controllers\Auth\LogoutController;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/login', LoginController::class)->middleware('throttle:login');
@@ -12,6 +13,7 @@ Route::prefix('auth/link')->group(function () {
     Route::post('/verify', [LinkController::class, 'verify'])->middleware('throttle:auth-link-verify');
 });
 
-Route::get('/user', function (Request $request) {
-    return $request->user();
-})->middleware('auth:sanctum');
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/user', CurrentUserController::class);
+    Route::post('/logout', LogoutController::class);
+});

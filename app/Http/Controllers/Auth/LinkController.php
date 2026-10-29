@@ -11,22 +11,22 @@ use App\Data\Auth\VerifyLinkData;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\RequestLinkRequest;
 use App\Http\Requests\Auth\VerifyLinkRequest;
-use App\Http\Resources\Auth\AuthTokenResource;
+use App\Http\Resources\Auth\UserResource;
 use Illuminate\Http\JsonResponse;
 
 class LinkController extends Controller
 {
-    public function request(RequestLinkRequest $request, RequestLinkAction $action): JsonResponse
+    public function request(RequestLinkRequest $request, RequestLinkAction $requestLinkSrv): JsonResponse
     {
-        $action->handle(RequestLinkData::from($request->validated()));
+        $requestLinkSrv->handle(RequestLinkData::from($request->validated()));
 
         return response()->json([
             'message' => 'Si el correo está registrado, recibirás un link de acceso.',
         ], 202);
     }
 
-    public function verify(VerifyLinkRequest $request, VerifyLinkAction $action): AuthTokenResource
+    public function verify(VerifyLinkRequest $request, VerifyLinkAction $verifyLinkSrv): UserResource
     {
-        return new AuthTokenResource($action->handle(VerifyLinkData::from($request->validated())));
+        return new UserResource($verifyLinkSrv->handle(VerifyLinkData::from($request->validated())));
     }
 }

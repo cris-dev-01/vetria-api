@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace Tests\Unit;
 
-use App\Actions\Auth\IssueAuthTokenAction;
+use App\Actions\Auth\StartSessionAction;
 use App\Data\Auth\LoginData;
 use App\Data\Auth\RequestLinkData;
 use App\Data\Auth\VerifyLinkData;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Tests\TestCase;
 
 class AuthDataTest extends TestCase
@@ -28,13 +29,21 @@ class AuthDataTest extends TestCase
         $this->assertSame('abc', $verify->token);
     }
 
-    public function test_issue_auth_token_action_returns_a_usable_sanctum_token(): void
+    public function test_start_session_action_authenticates_the_user_and_regenerates_the_session_id(): void
     {
         $user = User::factory()->create();
 
-        $token = IssueAuthTokenAction::run($user);
+        $store = $this->app['session.store'];
+        $store->start();
+        $request = Request::create('/api/login', 'POST');
+        $request->setLaravelSession($store);
+        $this->app->instance('request', $request);
+        $before = $store->getId();
+
+        app(StartSessionAction::class)->handle($user);
 
         $this->assertNotNull($user->fresh()->last_logged_in_at);
-        $this->withToken($token)->getJson('/api/user')->assertOk()->assertJsonPath('id', $user->id);
+        $this->assertAuthenticatedAs($user, 'web');
+        $this->assertNotSame($before, $store->getId());
     }
 }
